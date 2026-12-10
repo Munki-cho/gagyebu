@@ -13,7 +13,7 @@ const CATS={out:['식비','데이트','교통·기름','통신','주거·관리�
 const CC={'식비':'var(--o)','데이트':'var(--r)','결혼':'var(--r)','경조사':'var(--p)','이자':'var(--p)','보험':'var(--b)','용돈':'var(--sl)','주거·관리비':'var(--b)'};
 const TL={out:'지출',in:'수입',save:'저축',debt:'마통상환'};
 let S={tx:[],fixed:[],wed:[],ev:[],cfg:{nameA:'뮹',nameB:'떤',goal:125000000,goalBase:0,debtBase:22000000,debtDate:'2026-12-01',wedBudget:0,incA:3800000,incB:2800000}};
-let db=null,view='home',filt='all',selD='',showAuto=true;
+let db=null,view='home',filt='all',selD='',showAuto=true,prevView='home';
 let ym=today().slice(0,7);
 const who=w=>w==='a'?S.cfg.nameA:w==='b'?S.cfg.nameB:'공동';
 const WC={a:'var(--b)',b:'var(--r)',ab:'var(--g)'};
@@ -179,18 +179,19 @@ function openWed(w){
 const EC={'결혼':'var(--r)','돈':'var(--g)','데이트':'var(--o)','가족':'var(--p)','기타':'var(--sl)'};
 const AUTO=[['2027-01-04','청약통장 당첨 해지 + 담보대출 상계','돈','NH농협 창구, 당첨 해지로 처리'],['2027-01-10','인지세 7.5만 구매 마감','돈','전자수입인지, 계약서와 보관'],['2027-01-25','중도금 1차 (대출 자동)','돈','실행됐는지만 확인'],['2027-03-31','증여세 신고 마감','돈','홈택스, 혼인 증여공제'],['2027-04-25','중도금 2차 (대출 자동)','돈',''],['2027-07-25','중도금 3차 (대출 자동)','돈',''],['2027-10-25','중도금 4차 (대출 자동)','돈',''],['2028-01-25','⭐ 중도금 5차 6,250만 직접 납부','돈','분양대금 계좌로 직접 입금'],['2028-04-25','⭐ 중도금 6차 6,250만 직접 납부','돈','분양대금 계좌로 직접 입금'],['2028-05-31','마통 0원 + 해지 목표','돈','주담대 한도 때문에 입주 전 해지'],['2028-06-01','입주 예정 (지정기간 확인)','돈','잔금, 등기, 3개월 안에 전입'],['2028-07-30','전세 만기','돈','버팀목 상환, 보증금 돌려받기'],['2028-12-31','혼인신고 마감 (증여공제 2년)','결혼','증여일로부터 2년 이내']];
 const allEv=()=>{const a=S.ev.map(e=>({...e,src:'me'}));if(showAuto){AUTO.forEach(([d,title,cat,memo],i)=>a.push({id:'auto'+i,d,title,cat,memo,src:'auto'}));S.wed.filter(w=>w.due).forEach(w=>a.push({id:'wd'+w.id,d:w.due,title:w.name+' 결제',cat:'결혼',memo:w.total?'남은 '+won((w.total||0)-(w.paid||0)):'',src:'wed',wid:w.id}))}return a.sort((x,y)=>(x.d+(x.time||'')).localeCompare(y.d+(y.time||'')))};
-const evRow=e=>{const dd=dday(e.d);return `<div class="row clk" ${e.src==='me'?`data-ev="${esc(e.id)}"`:e.src==='wed'?`data-wed="${esc(e.wid)}"`:''}><span class="tag" style="--c:${EC[e.cat]||'var(--sl)'}">${esc(e.cat||'기타')}</span><div class="m"><b style="${e.done?'text-decoration:line-through;opacity:.6':''}">${esc(e.title)}</b><div>${esc(e.d.slice(5).replace('-','/'))}${e.time?' '+esc(e.time):''}${e.who?' · '+esc(who(e.who)):''}${e.memo?' · '+esc(e.memo):''}${e.src!=='me'?' · 자동':''}</div></div><span class="num note" style="font-weight:700;color:${dd<=7&&dd>=0?'var(--r)':'var(--mut)'}">${dd===0?'오늘':dd>0?'D-'+dd:'지남'}</span></div>`};
+const evC=e=>e.who?WC[e.who]:'var(--mut)';
+const evRow=e=>{const dd=dday(e.d);return `<div class="row clk" ${e.src==='me'?`data-ev="${esc(e.id)}"`:e.src==='wed'?`data-wed="${esc(e.wid)}"`:''}><span class="tag" style="--c:${evC(e)}">${e.who?esc(who(e.who)):'자동'}</span><div class="m"><b style="${e.done?'text-decoration:line-through;opacity:.6':''}">${esc(e.title)}</b><div>${esc(e.d.slice(5).replace('-','/'))}${e.time?' '+esc(e.time):''}${' · '+esc(e.cat||'기타')}${e.memo?' · '+esc(e.memo):''}</div></div><span class="num note" style="font-weight:700;color:${dd<=7&&dd>=0?'var(--r)':'var(--mut)'}">${dd===0?'오늘':dd>0?'D-'+dd:'지남'}</span></div>`};
 function upcomingPanel(n){const up=allEv().filter(e=>e.d>=today()&&!e.done).slice(0,n);return `<div class="pn"><div class="ph"><b>📅 다가오는 일정</b><span class="r"><button class="btn" data-v="cal" style="height:30px">달력 ›</button></span></div>${up.length?up.map(evRow).join(''):'<div class="empty">다가오는 일정이 없어요</div>'}</div>`}
 function vCal(){
   const[y,m]=ym.split('-').map(Number),first=new Date(y,m-1,1).getDay(),days=new Date(y,m,0).getDate(),evs=allEv(),by={};
   evs.forEach(e=>{if(e.d.startsWith(ym))(by[e.d]=by[e.d]||[]).push(e)});
   let cells='';for(let i=0;i<first;i++)cells+='<div class="cd x"></div>';
   for(let d=1;d<=days;d++){const k=ym+'-'+pad(d),L=by[k]||[],dw=(first+d-1)%7;
-    cells+=`<button class="cd ${k===today()?'td':''} ${k===selD?'sel':''} ${dw===0?'sun':dw===6?'sat':''}" data-day="${k}"><span>${d}</span><i>${L.slice(0,3).map(e=>`<em style="background:${EC[e.cat]||'var(--sl)'}"></em>`).join('')}</i>${L[0]?`<small>${esc(L[0].title)}</small>`:''}</button>`}
+    cells+=`<button class="cd ${k===today()?'td':''} ${k===selD?'sel':''} ${dw===0?'sun':dw===6?'sat':''}" data-day="${k}"><span>${d}</span><i>${L.slice(0,3).map(e=>`<em style="background:${evC(e)}"></em>`).join('')}</i>${L[0]?`<small style="color:${evC(L[0])}">${esc(L[0].title)}</small>`:''}</button>`}
   const list=selD?evs.filter(e=>e.d===selD):evs.filter(e=>e.d.startsWith(ym));
   const lbl=selD?(()=>{const t=new Date(selD);return (t.getMonth()+1)+'월 '+t.getDate()+'일 ('+'일월화수목금토'[t.getDay()]+')'})():ym.slice(5)+'월 전체';
   return `<div class="pn"><div class="ph"><b>📅 ${ym.replace('-','년 ')}월</b><span class="r"><button class="chip ${showAuto?'on':''}" style="--c:var(--g)" data-auto>자동 일정</button><button class="btn gl" data-enew style="height:30px">+ 일정</button></span></div>
-   <div class="cal"><div class="cw">${'일월화수목금토'.split('').map((w,i)=>`<b class="${i===0?'sun':i===6?'sat':''}">${w}</b>`).join('')}</div><div class="cg">${cells}</div></div></div>
+   <div class="cal"><div class="cw">${'일월화수목금토'.split('').map((w,i)=>`<b class="${i===0?'sun':i===6?'sat':''}">${w}</b>`).join('')}</div><div class="cg">${cells}</div><div class="lg">${[['a',S.cfg.nameA],['b',S.cfg.nameB],['ab','공동']].map(([k,n])=>`<span><em style="background:${WC[k]}"></em>${esc(n)}</span>`).join('')}<span><em style="background:var(--mut)"></em>자동</span></div></div></div>
   <div class="pn"><div class="ph"><b>${lbl}</b><span class="r">${selD?'<button class="btn" data-day="" style="height:30px">월 전체</button>':''}</span></div>${list.length?list.map(evRow).join(''):'<div class="empty">일정이 없어요. + 버튼으로 추가하세요.</div>'}</div>
   <p class="note">'자동' 일정은 중도금·인지세·증여세 신고 등 계약 관련 날짜와 결혼 항목의 결제일이에요. 위의 "자동 일정" 칩으로 숨길 수 있어요.</p>`;
 }
@@ -211,11 +212,12 @@ function openEv(e){
   dF.onsubmit=ev=>{ev.preventDefault();put('ev',{...e,id:e.id||uid(),title:$('#eT').value.trim(),d:$('#eD').value||today(),time:$('#eH').value,memo:$('#eM').value.trim(),cat,who:w,done:n?false:$('#eX').checked,ts:e.ts||Date.now()});close()};
 }
 
+const toast=m=>{let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.style.cssText='position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--sl);color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;z-index:70;transition:opacity .3s';document.body.appendChild(t)}t.textContent=m;t.style.opacity='1';clearTimeout(t._h);t._h=setTimeout(()=>t.style.opacity='0',1800)};
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-v],[data-add],[data-f],[data-edit],[data-fix],[data-fnew],[data-frec],[data-wed],[data-wnew],[data-day],[data-ev],[data-enew],[data-auto]');if(!b||dlg.contains(b))return;
   const d=b.dataset;
-  if(d.v){view=d.v;render();scrollTo(0,0)}
+  if(d.v){if(d.v==='set'&&view!=='set')prevView=view;view=d.v;render();scrollTo(0,0)}
   else if('add' in d)view==='cal'?openEv():openTx();
   else if(d.day!=null){selD=d.day===selD?'':d.day;render()}
   else if(d.ev)openEv(S.ev.find(x=>x.id===d.ev));
@@ -229,7 +231,7 @@ document.addEventListener('click',e=>{
   else if('wnew' in d)openWed();
   else if('frec' in d&&!b.disabled){const day=ym===today().slice(0,7)?today():ym+'-01';S.fixed.filter(f=>f.on!==false).forEach(f=>put('tx',{id:uid(),t:'out',cat:f.cat||'기타',who:f.who,amt:f.amt,d:day,memo:f.name+' (고정)',fixedId:f.id,ts:Date.now()}))}
 });
-document.addEventListener('submit',e=>{if(e.target.id!=='cfgF')return;e.preventDefault();const c={...S.cfg};e.target.querySelectorAll('[data-c]').forEach(i=>c[i.dataset.c]=i.type==='number'?Number(i.value)||0:i.value.trim());S.cfg=c;save('cfg/main',c);render()});
+document.addEventListener('submit',e=>{if(e.target.id!=='cfgF')return;e.preventDefault();const c={...S.cfg};e.target.querySelectorAll('[data-c]').forEach(i=>c[i.dataset.c]=i.type==='number'?Number(i.value)||0:i.value.trim());S.cfg=c;save('cfg/main',c);view=prevView&&prevView!=='set'?prevView:'home';render();scrollTo(0,0);toast('설정을 저장했어요')});
 const shift=k=>{selD='';let[y,m]=ym.split('-').map(Number);m+=k;if(m<1){m=12;y--}if(m>12){m=1;y++}ym=y+'-'+pad(m);render()};
 $('#mPrev').onclick=()=>shift(-1);$('#mNext').onclick=()=>shift(1);
 
