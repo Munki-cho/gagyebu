@@ -46,14 +46,16 @@ jobs:
           find android/app/src/main/res -name splash.png -exec cp android-assets/splash.png {} \;
           npx cap sync android
 
-      - name: APK 빌드 (항상 같은 서명키 → 덮어쓰기 설치 가능)
+      - name: APK 빌드 + 고정 서명키로 서명 (덮어쓰기 설치 가능)
         run: |
-          mkdir -p ~/.android
-          cp android-assets/debug.keystore ~/.android/debug.keystore
+          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../gagyebu.apk
+          cd ..
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/apksigner sign --ks android-assets/debug.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out gagyebu.apk android/app/build/outputs/apk/debug/app-debug.apk
+          $BT/apksigner verify --print-certs gagyebu.apk | head -3
 
       - name: APK 보관 (Actions 탭에서 받기)
         uses: actions/upload-artifact@v4
