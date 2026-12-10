@@ -26,6 +26,8 @@ jobs:
           java-version: 17
 
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: 패키지 설치 + 화면 파일 만들기
         run: |
