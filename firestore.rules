@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 👇 두 사람 이메일로 바꿔주세요 (가이드 4단계). 이 두 계정만 읽고 쓸 수 있어요.
+    function isUs() {
+      return request.auth != null
+        && request.auth.token.email in ['내이메일@gmail.com', '여자친구이메일@gmail.com'];
+    }
+    match /{document=**} {
+      allow read, write: if isUs();
+    }
+  }
+}

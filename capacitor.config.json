@@ -1,0 +1,7 @@
+{
+  "appId": "com.urijip.gagyebu",
+  "appName": "우리집 가계부",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" }
+}
