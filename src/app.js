@@ -16,7 +16,7 @@ let S={tx:[],fixed:[],wed:[],ev:[],cfg:{nameA:'뮹',nameB:'떤',goal:125000000,g
 let db=null,view='home',filt='all',selD='',showAuto=true,prevView='home';
 let ym=today().slice(0,7);
 const who=w=>w==='a'?S.cfg.nameA:w==='b'?S.cfg.nameB:'공동';
-const WC={a:'var(--b)',b:'var(--r)',ab:'var(--g)'};
+const WC={a:'var(--b)',b:'var(--pk)',ab:'var(--g)'};
 
 const IC={home:'<path d="M3 11l9-7 9 7v9H3z"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/>',ring:'<circle cx="12" cy="14" r="6"/><path d="M9 4l3 4 3-4"/>',fix:'<path d="M4 4h16v16H4zM4 9h16M9 4v16"/>',plus:'<path d="M12 5v14M5 12h14"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'};
 const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
@@ -32,7 +32,14 @@ const debtNow=()=>Math.max(0,(S.cfg.debtBase||0)-sum(S.tx.filter(t=>t.t==='debt'
 const monthsTo=d=>{const a=new Date(today()),b=new Date(d);return Math.max(1,(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth())};
 const dday=d=>Math.ceil((new Date(d)-new Date(today()))/864e5);
 
+const HOUSE='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>';
+let logoSrc=null;
+function drawLogo(){const p=S.cfg.photo,ok=typeof p==='string'&&p.startsWith('data:image/');if((ok?p:'')===logoSrc)return;logoSrc=ok?p:'';const i=$('#logoI');if(ok){const im=new Image();im.alt='';im.src=p;i.replaceChildren(im)}else i.innerHTML=HOUSE}
+function pickPhoto(file){if(!file)return;const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const N=192,c=document.createElement('canvas');c.width=c.height=N;const k=Math.min(im.width,im.height),x=(im.width-k)/2,y=(im.height-k)/2;c.getContext('2d').drawImage(im,x,y,k,k,0,0,N,N);S.cfg={...S.cfg,photo:c.toDataURL('image/jpeg',0.85)};save('cfg/main',S.cfg);render();toast('사진을 바꿨어요')};im.onerror=()=>toast('이 사진은 열 수 없어요');im.src=fr.result};fr.readAsDataURL(file)}
+document.addEventListener('change',e=>{if(e.target.id==='photoIn')pickPhoto(e.target.files[0])});
+window.__photoReset=()=>{const c={...S.cfg};delete c.photo;S.cfg=c;save('cfg/main',c);render();toast('기본 아이콘으로 돌렸어요')};
 function render(){
+  drawLogo();
   $('#mLbl').textContent=ym.replace('-','년 ')+'월';
   $('#rail').innerHTML=navHTML(false);$('#tabs').innerHTML=navHTML(true);
   $('.mon').style.visibility=(view==='home'||view==='list'||view==='cal')?'visible':'hidden';
@@ -101,7 +108,13 @@ function vFixed(){
 
 function vSet(){
   const c=S.cfg,f=(k,l,t='text',v=c[k]??'')=>`<label class="fld"><span>${l}</span><input data-c="${k}" type="${t}" ${t==='number'?'inputmode="numeric"':''} value="${esc(v)}"></label>`;
-  return `<div class="pn"><div class="ph"><b>설정</b><span class="r note">두 사람 모두 같은 값을 봐요</span></div><form class="pb" id="cfgF" style="display:grid;gap:12px">
+  const ph=typeof c.photo==='string'&&c.photo.startsWith('data:image/');
+  return `<div class="pn"><div class="ph"><b>🖼️ 앱 아이콘 사진</b><span class="r note">두 사람 화면에 같이 바뀌어요</span></div><div class="pb" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+   <div style="width:64px;height:64px;border-radius:14px;overflow:hidden;background:var(--sl);display:grid;place-items:center;flex:none">${ph?`<img src="${esc(c.photo)}" alt="" style="width:100%;height:100%;object-fit:cover">`:HOUSE.replace(/20/g,'32')}</div>
+   <label class="btn g" style="cursor:pointer">사진 선택<input type="file" id="photoIn" accept="image/*" style="display:none"></label>
+   ${ph?'<button class="btn" type="button" onclick="__photoReset()">기본 아이콘으로</button>':''}
+   <span class="note" style="flex-basis:100%">사진 가운데를 정사각형으로 잘라서 작게 저장해요.</span></div></div>
+  <div class="pn"><div class="ph"><b>설정</b><span class="r note">두 사람 모두 같은 값을 봐요</span></div><form class="pb" id="cfgF" style="display:grid;gap:12px">
    <div class="two">${f('nameA','이름 1')}${f('nameB','이름 2')}</div>
    <div class="two">${f('incA',esc(c.nameA)+' 월 수입(원)','number')}${f('incB',esc(c.nameB)+' 월 수입(원)','number')}</div>
    <div class="two">${f('goal','중도금 목표(원)','number')}${f('goalBase','이미 모아둔 금액(원)','number')}</div>
